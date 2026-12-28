@@ -48,7 +48,8 @@ jobs:
           cache: "pnpm"
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Pinned: a new release has stopped this job more than once. Raise it on purpose.
+          version: 3.8.0
       - name: Start Supabase
         run: supabase start
       - name: Get Supabase anon key

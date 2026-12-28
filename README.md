@@ -1316,6 +1316,18 @@ pnpm test                  # Watch mode
 pnpm test:run --coverage   # With coverage
 ```
 
+The MCP server's tests (`src/lib/__tests__/mcp-*.test.ts`) run the project's own
+migrations on a real Postgres inside the test process ([PGlite](https://pglite.dev)),
+so they need no Docker and never touch a hosted project. They call `/api/mcp` with
+a token, as Claude does, and check that:
+
+- every tool, given any id from another household, returns nothing and changes nothing
+- missing, wrong, expired and revoked tokens are refused
+- the tools that ask for `confirm: true` do nothing without it
+- undo puts the stock back exactly, for each type it supports
+
+A new tool needs a sample call in `helpers/mcp-samples.ts`, or the tests fail.
+
 ### E2E Tests
 
 E2E tests require local Supabase:
@@ -1380,6 +1392,7 @@ MIT License — see [LICENSE](LICENSE) for details.
 - Design inspired by [Shokugeki no Soma](https://en.wikipedia.org/wiki/Food_Wars!:_Shokugeki_no_Soma)
 - Architecture informed by [Grocy](https://grocy.info/) (MIT)
 - UI components from [shadcn/ui](https://ui.shadcn.com/)
+- Tests run on [PGlite](https://github.com/electric-sql/pglite) by ElectricSQL (Apache 2.0)
 
 ---
 

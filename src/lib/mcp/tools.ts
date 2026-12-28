@@ -633,6 +633,12 @@ export function registerTools(server: McpServer): void {
         .maybeSingle();
       if (!list) return errorResult("Shopping list not found in this household");
 
+      const fkErr = await assertOwned(supabase, householdId, [
+        { table: "products", id: productId, label: "productId" },
+        { table: "quantity_units", id: unitId, label: "unitId" },
+      ]);
+      if (fkErr) return errorResult(fkErr);
+
       if (productId) {
         const { data: existing } = await supabase
           .from("shopping_list_items")
@@ -1075,6 +1081,8 @@ export function registerTools(server: McpServer): void {
           .maybeSingle();
         if (!prod) return errorResult("productId not found in this household");
       }
+      const unitErr = await assertOwned(supabase, householdId, [{ table: "quantity_units", id: quId, label: "quId" }]);
+      if (unitErr) return errorResult(unitErr);
 
       const { data: maxRow } = await supabase
         .from("recipe_ingredients")
@@ -1162,6 +1170,8 @@ export function registerTools(server: McpServer): void {
           .maybeSingle();
         if (!prod) return errorResult("productId not found in this household");
       }
+      const unitErr = await assertOwned(supabase, householdId, [{ table: "quantity_units", id: quId, label: "quId" }]);
+      if (unitErr) return errorResult(unitErr);
 
       const patch: Record<string, unknown> = {};
       if (productId !== undefined) patch.product_id = productId;
@@ -1457,6 +1467,9 @@ export function registerTools(server: McpServer): void {
         if (!s) return errorResult("sectionId not found in this household");
       }
 
+      const unitErr = await assertOwned(supabase, householdId, [{ table: "quantity_units", id: productQuId, label: "productQuId" }]);
+      if (unitErr) return errorResult(unitErr);
+
       const { data: maxRow } = await supabase
         .from("meal_plan")
         .select("sort_order")
@@ -1530,6 +1543,9 @@ export function registerTools(server: McpServer): void {
           .maybeSingle();
         if (!s) return errorResult("sectionId not found in this household");
       }
+
+      const unitErr = await assertOwned(supabase, householdId, [{ table: "quantity_units", id: productQuId, label: "productQuId" }]);
+      if (unitErr) return errorResult(unitErr);
 
       const patch: Record<string, unknown> = {};
       if (day !== undefined) patch.day = day;

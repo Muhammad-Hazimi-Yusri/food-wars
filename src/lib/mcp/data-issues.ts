@@ -229,7 +229,7 @@ export async function repairIssue(
           correlation_id: correlationId,
           transaction_id: randomUUID(),
           undone: false,
-          note: JSON.stringify({ direction: "decrease", source: "mcp_repair", issue_type: issue.issue_type }),
+          note: JSON.stringify({ direction: "decrease", source: "mcp_repair", issue_type: issue.issue_type, ...(entry.note ? { batch_note: entry.note } : {}) }),
         });
 
         const { error } = await supabase

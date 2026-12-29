@@ -36,7 +36,8 @@ jobs:
       - run: pnpm test:run
 
   e2e:
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: Playwright only installs its browser on versions it knows.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -48,7 +49,8 @@ jobs:
           cache: "pnpm"
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Pinned: a new release has stopped this job more than once. Raise it on purpose.
+          version: 3.8.0
       - name: Start Supabase
         run: supabase start
       - name: Get Supabase anon key

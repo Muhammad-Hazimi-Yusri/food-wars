@@ -335,7 +335,7 @@ export async function correctStockMcp(
           correlation_id: correlationId,
           transaction_id: crypto.randomUUID(),
           undone: false,
-          note: JSON.stringify({ direction: "decrease" }),
+          note: JSON.stringify({ direction: "decrease", ...(entry.note ? { batch_note: entry.note } : {}) }),
         });
       }
     } else {
@@ -408,18 +408,31 @@ export async function addStockMcp(
   const failed: { index: number; error: string }[] = [];
   let created = 0;
 
-  const productIds = [...new Set(items.map((i) => i.productId))];
-  const { data: validProducts } = await supabase
-    .from("products")
-    .select("id")
-    .eq("household_id", householdId)
-    .in("id", productIds);
-  const validIds = new Set((validProducts ?? []).map((p) => p.id));
+  // The database would take an id from any household here, so check them all.
+  const ownedIds = async (table: string, ids: (string | null | undefined)[]) => {
+    const wanted = [...new Set(ids.filter((id): id is string => !!id))];
+    if (wanted.length === 0) return new Set<string>();
+    const { data } = await supabase.from(table).select("id").eq("household_id", householdId).in("id", wanted);
+    return new Set((data ?? []).map((row) => row.id as string));
+  };
+  const [validIds, validLocations, validStores] = await Promise.all([
+    ownedIds("products", items.map((i) => i.productId)),
+    ownedIds("locations", items.map((i) => i.locationId)),
+    ownedIds("shopping_locations", items.map((i) => i.shoppingLocationId)),
+  ]);
 
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     if (!validIds.has(item.productId)) {
       failed.push({ index: i, error: "Product not found in this household" });
+      continue;
+    }
+    if (item.locationId && !validLocations.has(item.locationId)) {
+      failed.push({ index: i, error: "Location not found in this household" });
+      continue;
+    }
+    if (item.shoppingLocationId && !validStores.has(item.shoppingLocationId)) {
+      failed.push({ index: i, error: "Store not found in this household" });
       continue;
     }
 
@@ -681,6 +694,12 @@ export async function undoTransactionMcp(
   try {
     const rows = await fetchUndoLogRows(supabase, householdId, correlationId);
     if (rows.length === 0) return { success: false, error: "Nothing to undo (already undone or not found in this household)" };
+    // Undoing a change as something it wasn't would count food twice, or mark it
+    // undone without putting anything back.
+    if (!rows.some((row) => row.transaction_type === transactionType)) {
+      const { transaction_type: real } = rows.find((row) => row.transaction_type !== "transfer-to") ?? rows[0];
+      return { success: false, error: `That change was logged as '${real}', not '${transactionType}', so nothing was undone` };
+    }
 
     switch (transactionType) {
       case "consume":
@@ -727,7 +746,9 @@ export async function undoTransactionMcp(
           return { success: false, error: "Invalid correction log data" };
         }
         if (direction === "decrease") {
-          await restoreConsumedRows(supabase, householdId, rows);
+          // A correction's own note says which way it went. The batch's note is inside it.
+          const batches = rows.map((row) => ({ ...row, note: JSON.parse(row.note ?? "{}").batch_note ?? null }));
+          await restoreConsumedRows(supabase, householdId, batches);
         } else if (direction === "increase") {
           const row = rows[0];
           if (!row.stock_entry_id) return { success: false, error: "Correction entry not found" };
